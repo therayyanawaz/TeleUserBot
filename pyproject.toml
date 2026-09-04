@@ -1,0 +1,39 @@
+# Tooling configuration for TeleUserBot.
+#
+# Ruff is intentionally conservative to match the current codebase:
+#   E4/E7/E9 = pycodestyle errors only (no E501 line-length churn)
+#   F        = pyflakes (unused imports/variables, undefined names)
+#   I        = isort-compatible import sorting
+#   B        = flake8-bugbear (likely bugs)
+#
+# Upgrade path (not enabled yet, tracked pre-existing counts):
+#   "W"      = pycodestyle warnings
+#   "UP"     = pyupgrade modernization (~500 annotations across main.py/ai_filter.py)
+#   "BLE"    = blind except (~145, mostly deliberate catch-alls)
+#   "SIM", "C4", "RUF" = style simplifications
+[tool.ruff]
+target-version = "py311"
+line-length = 120
+exclude = [".venv"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "B"]
+
+[tool.ruff.lint.isort]
+known-first-party = [
+    "_terminal",
+    "ai_filter",
+    "auth",
+    "breaking_story",
+    "config",
+    "db",
+    "deploy_hook",
+    "news_signals",
+    "news_taxonomy",
+    "prompts",
+    "runtime_presenter",
+    "severity_classifier",
+    "shared_http",
+    "utils",
+    "web_server",
+]

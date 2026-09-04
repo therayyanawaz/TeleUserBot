@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-import asyncio
+import argparse
 import ast
+import asyncio
 import base64
 import hashlib
 import json
@@ -14,7 +15,6 @@ import sys
 import time
 import urllib.parse
 import webbrowser
-import argparse
 from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
@@ -22,9 +22,8 @@ from typing import Any, Dict, Optional, Tuple
 
 import httpx
 
-from shared_http import get_auth_http_client, reset_shared_http_client
 import config
-
+from shared_http import get_auth_http_client, reset_shared_http_client
 
 PROJECT_ROOT = Path(__file__).resolve().parent
 DEFAULT_ENV_PATH = PROJECT_ROOT / ".env"
@@ -905,14 +904,14 @@ class AuthManager:
                 raise OAuthError(
                     "OAuth callback timed out. This runtime cannot complete localhost redirect. "
                     "Run local bootstrap and set TG_USERBOT_AUTH_JSON_B64 in env."
-                )
+                ) from None
             self._logger.warning(
                 "OAuth callback timed out. Paste the final callback URL from your browser "
                 "(it should start with http://localhost:1455/auth/callback?...)."
             )
             pasted = input("Paste callback URL: ").strip()
             if not pasted:
-                raise OAuthError("OAuth callback URL not provided.")
+                raise OAuthError("OAuth callback URL not provided.") from None
             callback = _callback_from_url(pasted)
 
         if callback.error:

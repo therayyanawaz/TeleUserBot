@@ -11,7 +11,6 @@ from typing import Mapping, Sequence
 from news_taxonomy import match_breaking_category, normalize_taxonomy_text
 from utils import build_dupe_fingerprint, normalize_space, strip_telegram_html
 
-
 _NUMBER_WORDS = {
     "zero": "0",
     "one": "1",
@@ -828,7 +827,6 @@ def resolve_breaking_story_cluster(
     best_cluster: Mapping[str, object] | None = None
     best_facts: BreakingStoryFacts | None = None
     best_score = 0.0
-    best_reason = ""
     best_mismatch_reason = ""
     best_mismatch_score = 0.0
 
@@ -844,7 +842,6 @@ def resolve_breaking_story_cluster(
             best_score = score
             best_cluster = cluster
             best_facts = cluster_facts
-            best_reason = reason or "matched"
 
     if best_cluster is None or best_facts is None or best_score < 48.0:
         return BreakingStoryResolution(

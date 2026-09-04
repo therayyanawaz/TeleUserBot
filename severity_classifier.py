@@ -8,9 +8,8 @@ import time
 from collections import defaultdict, deque
 from typing import Any, Deque, Dict
 
-from news_taxonomy import find_news_category_matches, get_moderation_policy, match_news_category
 from news_signals import detect_story_signals
-
+from news_taxonomy import find_news_category_matches, get_moderation_policy, match_news_category
 
 # -----------------------------------------------------------------------------
 # SEVERITY_CONFIG

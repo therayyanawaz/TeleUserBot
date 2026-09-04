@@ -1,15 +1,14 @@
 from __future__ import annotations
 
 import json
+import re
+import threading
+import time
 from collections import Counter, deque
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-import re
-import threading
-import time
 from typing import Pattern
-
 
 _SEVERITY_ORDER = {"low": 0, "medium": 1, "high": 2}
 _PUNCT_TRANSLATION = str.maketrans(
@@ -590,7 +589,7 @@ def _phrases_are_equivalent(left: str, right: str) -> bool:
     right_tokens = normalize_taxonomy_text(right).replace("-", " ").split()
     if len(left_tokens) != len(right_tokens):
         return False
-    for left_token, right_token in zip(left_tokens, right_tokens):
+    for left_token, right_token in zip(left_tokens, right_tokens, strict=False):
         if left_token == right_token:
             continue
         if right_token not in _simple_plural_variants(left_token) and left_token not in _simple_plural_variants(right_token):

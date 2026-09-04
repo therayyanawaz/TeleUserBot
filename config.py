@@ -5,15 +5,12 @@ from __future__ import annotations
 import ast
 import json
 import os
+import threading
 from pathlib import Path
 from typing import Iterable, List
 
-
 PROJECT_ROOT = Path(__file__).resolve().parent
 ENV_PATH = PROJECT_ROOT / ".env"
-
-
-import threading
 
 _CONFIG_LOCK = threading.RLock()
 
@@ -25,7 +22,7 @@ def _safe_ast_eval(text: str) -> object:
     try:
         return ast.literal_eval(text)
     except (ValueError, SyntaxError, RecursionError, MemoryError, AttributeError):
-        raise ValueError("Invalid or unsafe AST representation.")
+        raise ValueError("Invalid or unsafe AST representation.") from None
 
 
 def _load_dotenv(path: Path) -> None:
@@ -210,6 +207,10 @@ def get_digest_source_tiers() -> dict[int, float]:
 TELEGRAM_API_ID = _env_int("TELEGRAM_API_ID", 0)  # type: int
 TELEGRAM_API_HASH = _env_str("TELEGRAM_API_HASH", "")  # type: str
 TELEGRAM_MAX_FLOODWAIT_SECONDS = _env_int("TELEGRAM_MAX_FLOODWAIT_SECONDS", 90)  # type: int
+
+# Pull latest code from origin/main and restart on startup.
+# Set false to pin the running code (recommended for dev checkouts and manual deploys).
+AUTO_UPDATE_ON_STARTUP = _env_bool("AUTO_UPDATE_ON_STARTUP", True)  # type: bool
 
 # Shared Telegram folder invite link (addlist).
 FOLDER_INVITE_LINK = _env_str("FOLDER_INVITE_LINK", "")  # type: str

@@ -11,19 +11,18 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-from contextlib import suppress
-from dataclasses import dataclass
-from datetime import datetime, time, timezone
 import json
 import logging
 import os
-from pathlib import Path
 import sqlite3
+from contextlib import suppress
+from dataclasses import dataclass
+from datetime import datetime, time, timezone
+from pathlib import Path
 from typing import Any
 
 from telethon import TelegramClient
 from telethon.errors import FloodWaitError, RPCError, TakeoutInitDelayError
-
 
 # -----------------------------------------------------------------------------
 # CONFIG

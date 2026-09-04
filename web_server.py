@@ -62,7 +62,7 @@ class WebStatusServer:
                     # Never fail health endpoints due to upstream startup races.
                     status = {
                         "ok": False,
-                        "service": "NetworkSlutter",
+                        "service": "TeleUserBot",
                         "error": "status_unavailable",
                     }
                     try:
@@ -105,7 +105,7 @@ class WebStatusServer:
                             "ok": False,
                             "ready": False,
                             "phase": "not_found",
-                            "service": "NetworkSlutter",
+                            "service": "TeleUserBot",
                             "auth": {"status": "unavailable", "ready": False},
                         },
                         recent_events,
@@ -133,7 +133,7 @@ class WebStatusServer:
         if not bound or self._server is None:
             return
 
-        setattr(self._server, "_logger", self._logger)
+        self._server._logger = self._logger
         self._thread = threading.Thread(
             target=self._server.serve_forever,
             kwargs={"poll_interval": 0.5},

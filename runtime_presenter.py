@@ -2,21 +2,20 @@
 
 from __future__ import annotations
 
-from collections import deque
-from dataclasses import dataclass, replace
-from datetime import datetime
-from html import escape
 import json
 import logging
 import re
 import shutil
 import textwrap
 import traceback
+from collections import deque
+from dataclasses import dataclass, replace
+from datetime import datetime
+from html import escape
 from threading import Lock
 from typing import Any, Callable, Deque, List, Mapping, Sequence, Tuple
 
 from news_taxonomy import get_moderation_policy
-
 
 SanitizeFn = Callable[[str], str]
 
@@ -497,11 +496,12 @@ class RichConsoleHandler(logging.Handler):
         super().__init__(level=logging.INFO)
         self._sanitize = sanitize
         # Lazy import to avoid circular imports if _terminal isn't loaded
-        from _terminal import _console
-        from rich.text import Text
-        from rich.table import Table
-        from rich.panel import Panel
         from rich.console import Group
+        from rich.panel import Panel
+        from rich.table import Table
+        from rich.text import Text
+
+        from _terminal import _console
         self._console = _console
         self.Text = Text
         self.Table = Table

@@ -3,22 +3,23 @@
 from __future__ import annotations
 
 import asyncio
-from collections import Counter, deque
-from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone, tzinfo
-from email.utils import parsedate_to_datetime
-from html import escape as _escape_html, unescape as _unescape_html
 import hashlib
 import json
 import logging
 import math
-from pathlib import Path
 import re
 import threading
 import time
+import xml.etree.ElementTree as ET
+from collections import Counter, deque
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone, tzinfo
+from email.utils import parsedate_to_datetime
+from html import escape as _escape_html
+from html import unescape as _unescape_html
+from pathlib import Path
 from typing import Any, Awaitable, Callable, Iterable, List, Sequence, Tuple
 from urllib.parse import quote, quote_plus, urlparse
-import xml.etree.ElementTree as ET
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import config
@@ -30,10 +31,9 @@ from db import (
     save_recent_breaking,
     save_recent_media_signature,
 )
-from news_taxonomy import match_news_category, record_ontology_label_resolution
 from news_signals import should_downgrade_explainer_urgency
+from news_taxonomy import match_news_category, record_ontology_label_resolution
 from shared_http import get_web_http_client
-
 
 _QUERY_MAX_HOURS_BACK = 24 * 30
 
@@ -2793,7 +2793,7 @@ def _cosine_dense(vec_a: Sequence[float], vec_b: Sequence[float]) -> float:
     dot = 0.0
     norm_a = 0.0
     norm_b = 0.0
-    for a, b in zip(vec_a, vec_b):
+    for a, b in zip(vec_a, vec_b, strict=False):
         dot += float(a) * float(b)
         norm_a += float(a) * float(a)
         norm_b += float(b) * float(b)

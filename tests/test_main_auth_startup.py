@@ -365,28 +365,22 @@ async def test_status_payload_and_digest_status_include_auth_health(monkeypatch)
 
 
 def test_pull_latest_repo_version_on_startup_detects_no_change(monkeypatch):
-    monkeypatch.setattr(
-        main.subprocess,
-        "run",
-        lambda *args, **kwargs: SimpleNamespace(
-            returncode=0,
-            stdout="Already up to date.\n",
-            stderr="",
-        ),
-    )
+    def fake_run(cmd, **_kwargs):
+        if cmd[1] == "status":
+            return SimpleNamespace(returncode=0, stdout="", stderr="")
+        return SimpleNamespace(returncode=0, stdout="Already up to date.\n", stderr="")
+
+    monkeypatch.setattr(main.subprocess, "run", fake_run)
 
     assert main._pull_latest_repo_version_on_startup() is False
 
 
 def test_pull_latest_repo_version_on_startup_detects_update(monkeypatch):
-    monkeypatch.setattr(
-        main.subprocess,
-        "run",
-        lambda *args, **kwargs: SimpleNamespace(
-            returncode=0,
-            stdout="Updating 123..456 Fast-forward\n",
-            stderr="",
-        ),
-    )
+    def fake_run(cmd, **_kwargs):
+        if cmd[1] == "status":
+            return SimpleNamespace(returncode=0, stdout="", stderr="")
+        return SimpleNamespace(returncode=0, stdout="Updating 123..456 Fast-forward\n", stderr="")
+
+    monkeypatch.setattr(main.subprocess, "run", fake_run)
 
     assert main._pull_latest_repo_version_on_startup() is True

@@ -13,7 +13,7 @@
 
 ### Chores
 
-- `v7.10 release - AI severity classification, config flag, async pipeline wiring
+- v7.10 release - AI severity classification, config flag, async pipeline wiring
 - `a60720b` chore: v7.9 release - delivery mode prompt, breaking push + daily digest coexistence
 - `5b91730` chore: v7.8 release - digest improvements, auth fix, dynamic emoji
 

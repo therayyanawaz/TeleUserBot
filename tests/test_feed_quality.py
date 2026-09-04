@@ -2356,7 +2356,7 @@ async def test_handle_query_request_streams_search_terms_into_progress(monkeypat
     )
 
     assert any("oracle aws" in text.lower() for text in progress_texts)
-    assert any("recent history scan" in text.lower() for text in progress_texts)
+    assert any("recent timeline scan" in text.lower() for text in progress_texts)
     assert any("Google News RSS" in text for text in progress_texts)
 
 

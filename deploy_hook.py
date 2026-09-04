@@ -10,7 +10,6 @@ import sys
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
-
 WEBHOOK_SECRET = os.environ.get("DEPLOY_WEBHOOK_SECRET", "")
 PROJECT_DIR = os.path.dirname(os.path.abspath(__file__))
 RESTART_CMD = os.getenv("DEPLOY_RESTART_CMD", "systemctl restart teleuserbot").split()

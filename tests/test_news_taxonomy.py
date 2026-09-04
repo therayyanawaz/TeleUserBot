@@ -5,8 +5,8 @@ import json
 import pytest
 
 import main
-import news_taxonomy
 import news_signals
+import news_taxonomy
 import utils
 
 

@@ -6,39 +6,38 @@ __version__ = "7.10"
 
 import asyncio
 import contextlib
-from difflib import SequenceMatcher
+import errno
 import hashlib
+import importlib
 import json
 import logging
-from logging.handlers import RotatingFileHandler
+import math
 import os
-from pathlib import Path
 import re
 import signal
-import errno
 import sqlite3
 import subprocess
 import sys
-import math
 import time
-from types import SimpleNamespace
 import urllib.parse
+import uuid
 from collections import defaultdict, deque
 from dataclasses import dataclass, field
 from datetime import datetime
-import importlib
+from difflib import SequenceMatcher
+from logging.handlers import RotatingFileHandler
+from pathlib import Path
+from types import SimpleNamespace
 from typing import Deque, Dict, List, Sequence, Tuple
-import uuid
 
-from _terminal import _COLOR_ON
 import httpx
 from telethon import TelegramClient, events, functions, utils
 from telethon.errors import (
     FloodWaitError,
     MessageNotModifiedError,
-    PhoneNumberInvalidError,
     PhoneCodeExpiredError,
     PhoneCodeInvalidError,
+    PhoneNumberInvalidError,
     SessionPasswordNeededError,
     UserAlreadyParticipantError,
 )
@@ -51,32 +50,31 @@ from telethon.tl.functions.messages import CheckChatInviteRequest, ImportChatInv
 import config
 from ai_filter import (
     _ai_classify_severity_and_signals,
-    call_llm_with_auth_repair,
     _clean_headline_rail_items,
     apply_cross_digest_headline_dedup,
-    rank_headline_rail_items,
-    scrub_rail_lines,
+    call_llm_with_auth_repair,
     create_digest_summary,
     create_digest_summary_result,
-    extract_digest_narrative_parts,
     decide_filter_action,
+    extract_digest_narrative_parts,
     extract_feed_summary_parts,
     generate_answer_from_context,
     get_filter_decision_cache_stats,
     get_quota_health,
     normalize_feed_summary_html,
+    rank_headline_rail_items,
     resolve_breaking_style_mode,
     resolve_vital_rational_view_for_delivery,
+    scrub_rail_lines,
     summarize_breaking_headline,
     summarize_vital_rational_view,
 )
-from prompts import QUERY_NO_MATCH_TEXT, digest_output_style
 from auth import (
     ENV_AUTH_ENV_ONLY,
     ENV_AUTH_JSON,
     ENV_AUTH_JSON_B64,
-    AuthManager,
     ERROR_LOG_PATH,
+    AuthManager,
     OAuthError,
     bootstrap_env_oauth_payload,
     ensure_runtime_dir,
@@ -96,108 +94,106 @@ from breaking_story import (
 from db import (
     ack_digest_window,
     advance_inbound_job,
-    count_active_breaking_story_clusters,
-    claim_inbound_jobs,
     claim_digest_window,
+    claim_inbound_jobs,
     clear_digest_queue_scoped,
     complete_inbound_job,
+    count_active_breaking_story_clusters,
     count_ai_decision_cache_entries,
+    count_archive_window_rows,
     count_inflight,
     count_pending,
     enqueue_inbound_job,
+    get_cached_source_id,
     get_last_digest_timestamp,
     get_meta,
     headlined_story_prune,
     init_db,
     is_seen,
+    load_active_breaking_story_clusters,
     load_active_digest_window_claim,
-    load_archive_window_page,
+    load_archive_since,
     load_batch_row_timestamp_bounds,
     load_batch_rows_page,
-    load_inbound_job_counts,
-    load_recent_inbound_job_failures,
     load_breaking_story_decision_counts,
-    load_active_breaking_story_clusters,
     load_breaking_story_events,
-    load_source_delivery_ref,
-    load_archive_since,
+    load_inbound_job_counts,
     load_queue_since,
+    load_recent_inbound_job_failures,
+    load_sampled_archive_window,
+    load_source_delivery_ref,
     mark_seen,
     mark_seen_many,
     oldest_pending_inbound_job_age_seconds,
     peek_oldest_pending_digest_timestamp,
     prune_archive_older_than,
     purge_ai_decision_cache,
+    purge_breaking_story_history,
     purge_source_delivery_refs,
-    purge_recent_breaking,
     recover_dead_inbound_jobs,
     reset_in_progress_inbound_jobs,
-    retry_or_dead_letter_inbound_job,
     restore_digest_window,
+    retry_or_dead_letter_inbound_job,
     save_breaking_story_cluster,
     save_breaking_story_event,
     save_source_delivery_ref,
     save_to_digest_archive,
     save_to_digest_queue,
+    set_cached_source_id,
     set_last_digest_timestamp,
     set_meta,
     source_tier_decay,
-    count_archive_window_rows,
-    purge_breaking_story_history,
     source_tier_increment,
-    get_cached_source_id,
-    set_cached_source_id,
-    load_sampled_archive_window,
 )
+from news_signals import detect_story_signals, looks_like_live_event_update, should_downgrade_explainer_urgency
 from news_taxonomy import (
     get_ontology_health_snapshot,
     load_news_taxonomy,
     match_breaking_category,
     match_news_category,
 )
-from news_signals import detect_story_signals, looks_like_live_event_update, should_downgrade_explainer_urgency
-from prompts import quiet_period_message
+from prompts import QUERY_NO_MATCH_TEXT, digest_output_style, quiet_period_message
 from runtime_presenter import RuntimeActivityBufferHandler, RuntimeActivityFormatter
 from severity_classifier import classify_message_severity, severity_score_floor
+from shared_http import close_shared_http_clients, get_bot_http_client
 from utils import (
-    apply_premium_emoji_html,
-    build_alert_header,
-    choose_alert_label,
-    LiveTelegramStreamer,
     DuplicateRuntime,
     GlobalDuplicateResult,
     HybridDuplicateEngine,
+    LiveTelegramStreamer,
+    apply_premium_emoji_html,
+    build_alert_header,
     build_dupe_fingerprint,
     build_query_plan,
     build_telegram_message_link,
+    choose_alert_label,
     configure_duplicate_runtime,
     estimate_tokens_rough,
+    expand_query_terms,
+    extract_query_keywords,
+    extract_query_numbers,
     format_eta,
     format_ts,
-    is_duplicate_and_handle,
     is_broad_news_query,
+    is_duplicate_and_handle,
     load_custom_emoji_map,
     log_structured,
     normalize_space,
     parse_daily_times,
-    expand_query_terms,
-    extract_query_keywords,
-    extract_query_numbers,
-    sanitize_telegram_html,
-    search_entity_web_summary,
     query_entity_title,
-    search_recent_news_web,
-    search_recent_messages,
     query_prefers_direct_answer,
     runtime_now,
     runtime_timezone,
+    sanitize_telegram_html,
+    search_entity_web_summary,
+    search_recent_messages,
+    search_recent_news_web,
     seconds_until_next_daily_time,
     split_html_chunks,
     split_markdown_chunks,
     strip_telegram_html,
 )
 from web_server import WebStatusServer
-from shared_http import close_shared_http_clients, get_bot_http_client
 
 try:
     import fcntl
@@ -226,7 +222,51 @@ def _print_cli_status(symbol: str, text: str, *, level: str = "info") -> None:
 
 
 def _pull_latest_repo_version_on_startup() -> bool:
+    if not bool(getattr(config, "AUTO_UPDATE_ON_STARTUP", True)):
+        log_structured(
+            LOGGER,
+            "startup_git_pull_skipped",
+            reason="disabled",
+        )
+        return False
+
     repo_root = Path(__file__).resolve().parent
+
+    try:
+        status_result = subprocess.run(
+            ["git", "status", "--porcelain"],
+            cwd=str(repo_root),
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+        )
+    except FileNotFoundError:
+        LOGGER.warning("Skipping startup git pull because git is not installed.")
+        return False
+    except OSError:
+        LOGGER.exception("Startup git status check failed before pulling.")
+        return False
+
+    dirty_lines = [
+        line
+        for line in str(status_result.stdout or "").splitlines()
+        if line.strip() and ".venv/" not in line
+    ]
+    if status_result.returncode != 0 or dirty_lines:
+        LOGGER.warning(
+            "Skipping startup git pull: working tree is dirty (%s entries). "
+            "Commit or stash local changes, or set AUTO_UPDATE_ON_STARTUP=false to pin this checkout.",
+            len(dirty_lines),
+        )
+        log_structured(
+            LOGGER,
+            "startup_git_pull_skipped",
+            reason="dirty_working_tree",
+            dirty_entries=len(dirty_lines),
+        )
+        return False
+
     try:
         result = subprocess.run(
             ["git", "pull", "origin", "main"],
@@ -383,11 +423,6 @@ def _configure_runtime_logging() -> None:
     _delete_runtime_log_files(RUNTIME_LOG_PATH, ERROR_LOG_PATH)
 
     file_formatter = RuntimeActivityFormatter(surface="file", sanitize=_sanitize_log_text)
-    console_formatter = RuntimeActivityFormatter(
-        surface="console",
-        sanitize=_sanitize_log_text,
-        color=_COLOR_ON,
-    )
     root_logger = logging.getLogger()
     _runtime_root_previous_level = root_logger.level
     _runtime_logger_previous_level = LOGGER.level
@@ -436,6 +471,7 @@ def _configure_runtime_logging() -> None:
 class RuntimeState:
     client: TelegramClient | None = None
     auth_manager: AuthManager | None = None
+    config: object = None
     destination_peer: object = None
     bot_destination_token: str | None = None
     bot_destination_chat_id: str | None = None
@@ -548,6 +584,7 @@ breaking_story_ref_cache: Dict[str, Tuple[int, object]] = {}
 breaking_topic_threads: List[Dict[str, object]] = []
 breaking_topic_lock = asyncio.Lock()
 breaking_delivery_refs_lock = asyncio.Lock()
+breaking_story_policy_lock = asyncio.Lock()
 delivery_context_stats: Dict[str, int] = defaultdict(int)
 query_allowed_bot_user_id: int | None = None
 query_bot_user_id_checked: bool = False
@@ -578,6 +615,45 @@ runtime_memory_warning_logged: bool = False
 
 # RuntimeState dataclass for structured state. Used by phase-split functions.
 # Individual globals above remain for backward compatibility with existing code.
+
+STATE = RuntimeState()
+
+
+def _set_state(**fields: object) -> None:
+    """Single migration bridge: write each field to STATE and its module-level mirror.
+
+    Consolidation batches route assignments through this helper so STATE stays the
+    source of truth while tests and legacy reads keep monkeypatching module globals.
+    Later batches delete the mirrors; nothing outside this function may write
+    module globals for migrated fields.
+    """
+    for name, value in fields.items():
+        setattr(STATE, name, value)
+        globals()[name] = value
+
+
+# Reference-type fields (dicts/locks/queues) must alias the module-level objects so
+# in-place mutations via either name observe the same data. Scalars stay in sync
+# through _set_state; clusters not yet migrated keep writing globals directly.
+STATE.config = config
+STATE.album_buffers = album_buffers
+STATE.album_tasks = album_tasks
+STATE.source_title_cache = source_title_cache
+STATE.source_alias_cache = source_alias_cache
+STATE.digest_loop_lock = digest_loop_lock
+STATE.digest_recovery_state = digest_recovery_state
+STATE.query_last_request_ts = query_last_request_ts
+STATE.query_conversation_history = query_conversation_history
+STATE.breaking_topic_lock = breaking_topic_lock
+STATE.breaking_delivery_refs_lock = breaking_delivery_refs_lock
+STATE.breaking_story_policy_lock = breaking_story_policy_lock
+STATE.breaking_delivery_refs = breaking_delivery_refs
+STATE.breaking_story_ref_cache = breaking_story_ref_cache
+STATE.breaking_topic_threads = breaking_topic_threads
+STATE.delivery_context_stats = delivery_context_stats
+STATE.pipeline_worker_tasks = pipeline_worker_tasks
+STATE.pipeline_stage_latency_seconds = pipeline_stage_latency_seconds
+STATE.pipeline_stage_runs = pipeline_stage_runs
 
 INBOUND_STAGE_TRIAGE = "triage"
 INBOUND_STAGE_AI_DECISION = "ai_decision"
@@ -711,8 +787,7 @@ def _log_memory_snapshot(reason: str, *, phase: str | None = None, **fields: obj
 
 
 def _set_startup_phase(phase: str, *, reason: str = "") -> None:
-    global startup_phase
-    startup_phase = normalize_space(phase) or "unknown"
+    _set_state(startup_phase=normalize_space(phase) or "unknown")
     _log_memory_snapshot(
         "startup_phase_changed",
         phase=startup_phase,
@@ -721,10 +796,9 @@ def _set_startup_phase(phase: str, *, reason: str = "") -> None:
 
 
 def _signal_handler() -> None:
-    global _shutdown_initiated
     if _shutdown_initiated:
         return
-    _shutdown_initiated = True
+    _set_state(_shutdown_initiated=True)
     LOGGER.warning("Shutdown signal received. Stopping userbot...")
     _print_cli_status("•", "Shutdown signal received, disconnecting...", level="warn")
     asyncio.ensure_future(_shutdown_and_exit())
@@ -955,23 +1029,22 @@ def _set_auth_runtime_state(
     failure_reason: str = "",
     features_disabled: Sequence[str] | None = None,
 ) -> None:
-    global auth_startup_mode_configured, auth_startup_mode_effective
-    global auth_ready, auth_degraded, auth_failure_reason, auth_features_disabled
-
-    auth_startup_mode_configured = configured_mode
-    auth_startup_mode_effective = effective_mode
-    auth_ready = bool(ready)
-    auth_degraded = bool(degraded)
-    auth_failure_reason = normalize_space(failure_reason)
     disabled = [normalize_space(item) for item in (features_disabled or []) if normalize_space(item)]
-    auth_features_disabled = disabled
+    _set_state(
+        auth_startup_mode_configured=configured_mode,
+        auth_startup_mode_effective=effective_mode,
+        auth_ready=bool(ready),
+        auth_degraded=bool(degraded),
+        auth_failure_reason=normalize_space(failure_reason),
+        auth_features_disabled=disabled,
+    )
 
 
 def _set_startup_auth_repair_state(*, status: str, message: str = "") -> None:
-    global startup_auth_repair_status, startup_auth_repair_message
-
-    startup_auth_repair_status = normalize_space(status) or "not_needed"
-    startup_auth_repair_message = normalize_space(message)
+    _set_state(
+        startup_auth_repair_status=normalize_space(status) or "not_needed",
+        startup_auth_repair_message=normalize_space(message),
+    )
 
 
 def _extract_auth_startup_reason(text: str) -> str:
@@ -1014,8 +1087,7 @@ def _startup_auth_requires_guided_bootstrap() -> bool:
 
 
 def _refresh_runtime_from_env_mutation(updates: Dict[str, str | None]) -> None:
-    global config, destination_peer, bot_destination_token, bot_destination_chat_id
-    global query_allowed_bot_user_id, query_bot_user_id_checked
+    global config
 
     for key, value in updates.items():
         if value is None:
@@ -1024,11 +1096,13 @@ def _refresh_runtime_from_env_mutation(updates: Dict[str, str | None]) -> None:
             os.environ[key] = str(value)
 
     config = importlib.reload(config)
-    destination_peer = None
-    bot_destination_token = None
-    bot_destination_chat_id = None
-    query_allowed_bot_user_id = None
-    query_bot_user_id_checked = False
+    _set_state(
+        destination_peer=None,
+        bot_destination_token=None,
+        bot_destination_chat_id=None,
+        query_allowed_bot_user_id=None,
+        query_bot_user_id_checked=False,
+    )
 
 
 async def _repair_auth_startup_env(reason: str) -> None:
@@ -1161,11 +1235,9 @@ def _format_strict_auth_startup_error(reason: str) -> str:
 
 
 async def _prepare_auth_runtime() -> None:
-    global auth_manager
-
     configured_mode = _auth_startup_mode_from_config()
     effective_mode = _resolve_auth_startup_mode(configured_mode)
-    auth_manager = AuthManager(logger=LOGGER)
+    _set_state(auth_manager=AuthManager(logger=LOGGER))
     _set_auth_runtime_state(
         configured_mode=configured_mode,
         effective_mode=effective_mode,
@@ -1479,11 +1551,10 @@ def _premium_emoji_map_path() -> str:
 
 
 def _load_premium_emoji_map() -> None:
-    global premium_emoji_map
     if not _is_premium_emoji_enabled():
-        premium_emoji_map = {}
+        _set_state(premium_emoji_map={})
         return
-    premium_emoji_map = load_custom_emoji_map(_premium_emoji_map_path(), logger=LOGGER)
+    _set_state(premium_emoji_map=load_custom_emoji_map(_premium_emoji_map_path(), logger=LOGGER))
 
 
 def _render_outbound_text(
@@ -1899,39 +1970,38 @@ def _query_allowed_peer_ids() -> set[int]:
 
 
 async def _resolve_query_bot_user_id() -> int | None:
-    global query_allowed_bot_user_id, query_bot_user_id_checked
     if query_bot_user_id_checked:
         return query_allowed_bot_user_id
 
-    query_bot_user_id_checked = True
+    _set_state(query_bot_user_id_checked=True)
     token = _bot_destination_token_from_config()
     if not token or not _looks_like_bot_token(token):
-        query_allowed_bot_user_id = None
+        _set_state(query_allowed_bot_user_id=None)
         return None
 
     try:
         http = await get_bot_http_client(httpx.Timeout(15.0))
         response = await http.get(f"https://api.telegram.org/bot{token}/getMe")
         if response.status_code != 200:
-            query_allowed_bot_user_id = None
+            _set_state(query_allowed_bot_user_id=None)
             return None
 
         payload = response.json()
         if not isinstance(payload, dict) or not payload.get("ok"):
-            query_allowed_bot_user_id = None
+            _set_state(query_allowed_bot_user_id=None)
             return None
 
         result = payload.get("result")
         if not isinstance(result, dict):
-            query_allowed_bot_user_id = None
+            _set_state(query_allowed_bot_user_id=None)
             return None
 
         bot_id = int(result.get("id") or 0)
-        query_allowed_bot_user_id = bot_id if bot_id > 0 else None
+        _set_state(query_allowed_bot_user_id=bot_id if bot_id > 0 else None)
         return query_allowed_bot_user_id
     except Exception:
         LOGGER.debug("Unable to resolve own bot identity for query filtering.", exc_info=True)
-        query_allowed_bot_user_id = None
+        _set_state(query_allowed_bot_user_id=None)
         return None
 
 
@@ -2399,12 +2469,13 @@ async def _prompt_llm_provider() -> None:
                 print("  ! Launching web browser for automatic extraction...")
                 try:
                     import asyncio
+
                     from playwright.async_api import async_playwright
                     
                     async def _extract_cookies():
-                        from pathlib import Path
-                        import platform
                         import os
+                        import platform
+                        from pathlib import Path
                         
                         system = platform.system()
                         system_profiles = []
@@ -2447,7 +2518,7 @@ async def _prompt_llm_provider() -> None:
                                             lock_win = profile_dir / "lockfile"
                                             if lock_linux.exists() or lock_linux.is_symlink() or lock_win.exists():
                                                 print(f"  ! System {channel} profile is locked (browser is currently open).")
-                                                print(f"  ! Attempting to clone your session so you don't have to log in again...")
+                                                print("  ! Attempting to clone your session so you don't have to log in again...")
                                                 import shutil
                                                 if isolated_profile.exists():
                                                     shutil.rmtree(isolated_profile, ignore_errors=True)
@@ -2578,9 +2649,10 @@ async def _prompt_llm_provider() -> None:
             
             try:
                 import asyncio
+
                 from gemini_webapi import GeminiClient
-                async def _check_gemini():
-                    client = GeminiClient(test_1psid, test_1psidts if test_1psidts else None)
+                async def _check_gemini(psid=test_1psid, psidts=test_1psidts):
+                    client = GeminiClient(str(psid), str(psidts) if psidts else None)
                     try:
                         await client.init(timeout=10)
                         status = getattr(client, "account_status", None)
@@ -3087,8 +3159,6 @@ async def _prime_query_bot_update_offset() -> None:
     """
     Drop stale pending query updates from previous runs and move polling to the tail.
     """
-    global query_bot_updates_offset
-
     try:
         updates = await _query_bot_api_request(
             "getUpdates",
@@ -3112,7 +3182,7 @@ async def _prime_query_bot_update_offset() -> None:
         update_id = int(update.get("update_id", 0) or 0)
         if update_id > 0:
             max_seen = max(max_seen, update_id + 1)
-    query_bot_updates_offset = max(query_bot_updates_offset, max_seen)
+    _set_state(query_bot_updates_offset=max(query_bot_updates_offset, max_seen))
 
 
 
@@ -4890,7 +4960,6 @@ async def _resolve_breaking_story_root_ref(cluster: Dict[str, object]) -> object
         breaking_story_ref_cache[cluster_id] = (int(time.time()), cached[1])
         return cached[1]
 
-    stored_ref = _deserialize_sent_ref(str(cluster.get("root_sent_ref") or ""))
     ref = await _load_destination_message_ref(root_message_id)
     if ref is not None:
         breaking_story_ref_cache[cluster_id] = (int(time.time()), _compact_sent_ref(ref))
@@ -4958,7 +5027,6 @@ def _persist_breaking_story_cluster(
     if root_ref is not None and cluster_id:
         breaking_story_ref_cache[cluster_id] = (int(time.time()), _compact_sent_ref(root_ref))
 
-breaking_story_policy_lock = asyncio.Lock()
 
 async def _apply_breaking_story_cluster_policy(*args, **kwargs) -> Dict[str, object]:
     async with breaking_story_policy_lock:
@@ -5564,10 +5632,8 @@ async def _merge_duplicate_breaking(
 
 
 async def _init_dupe_detector() -> None:
-    global dupe_detector
-
     if not _is_dupe_detection_enabled():
-        dupe_detector = None
+        _set_state(dupe_detector=None)
         configure_duplicate_runtime(None)
         return
 
@@ -5586,7 +5652,7 @@ async def _init_dupe_detector() -> None:
         )
         await asyncio.to_thread(detector.purge_old_records)
 
-        dupe_detector = detector
+        _set_state(dupe_detector=detector)
         configure_duplicate_runtime(
             DuplicateRuntime(
                 engine=detector,
@@ -5609,13 +5675,12 @@ async def _init_dupe_detector() -> None:
             backend=detector.backend_name,
         )
     except Exception:
-        dupe_detector = None
+        _set_state(dupe_detector=None)
         configure_duplicate_runtime(None)
         LOGGER.exception("Failed to initialize near-duplicate detector. Disabling dedupe.")
 
 
 async def _maybe_start_duplicate_backend_warmup() -> None:
-    global pipeline_sentence_transformer_warm_task
     if pipeline_sentence_transformer_warm_task and not pipeline_sentence_transformer_warm_task.done():
         return
     if dupe_detector is None or not _dupe_use_sentence_transformers():
@@ -5628,9 +5693,11 @@ async def _maybe_start_duplicate_backend_warmup() -> None:
         except Exception:
             LOGGER.exception("Background sentence-transformer warmup failed.")
 
-    pipeline_sentence_transformer_warm_task = asyncio.create_task(
-        _warm_duplicate_backend(),
-        name="dupe-backend-warmup",
+    _set_state(
+        pipeline_sentence_transformer_warm_task=asyncio.create_task(
+            _warm_duplicate_backend(),
+            name="dupe-backend-warmup",
+        )
     )
 
 
@@ -5751,7 +5818,7 @@ async def _acquire_instance_lock():
                 raise RuntimeError(
                     "Another TeleUserBot instance is already running. "
                     f"Stop it before starting a new one{owner_msg2}.{kill_suggest}"
-                )
+                ) from None
             except Exception:
                 handle.close()
                 raise
@@ -5780,7 +5847,7 @@ async def _acquire_instance_lock():
                     fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError:
                 handle.close()
-                raise RuntimeError("Failed to acquire lock even after killing old instance.")
+                raise RuntimeError("Failed to acquire lock even after killing old instance.") from None
     except Exception:
         handle.close()
         raise
@@ -6678,12 +6745,11 @@ async def _run_inbound_stage_worker(stage: str, worker_index: int) -> None:
 
 
 async def _start_pipeline_workers() -> None:
-    global pipeline_query_web_semaphore
     if pipeline_worker_tasks:
         return
 
     targets = _pipeline_worker_targets()
-    pipeline_query_web_semaphore = asyncio.Semaphore(max(1, int(targets.get("query_web", 1) or 1)))
+    _set_state(pipeline_query_web_semaphore=asyncio.Semaphore(max(1, int(targets.get("query_web", 1) or 1))))
     reset_in_progress_inbound_jobs(older_than_seconds=0)
     recovered = recover_dead_inbound_jobs()
     if recovered > 0:
@@ -6713,14 +6779,13 @@ async def _start_pipeline_workers() -> None:
 
 
 async def _stop_pipeline_workers() -> None:
-    global pipeline_query_web_semaphore
     pending = [task for task in pipeline_worker_tasks if not task.done()]
     for task in pending:
         task.cancel()
     if pending:
         await asyncio.gather(*pending, return_exceptions=True)
     pipeline_worker_tasks.clear()
-    pipeline_query_web_semaphore = None
+    _set_state(pipeline_query_web_semaphore=None)
     reset_in_progress_inbound_jobs(older_than_seconds=0)
     recovered = recover_dead_inbound_jobs()
     if recovered > 0:
@@ -8189,8 +8254,6 @@ async def _build_catchup_digest_messages(
 
 
 async def _flush_digest_queue_once() -> bool:
-    global digest_retry_backoff_seconds
-
     async with digest_loop_lock:
         interval_seconds = max(60, _digest_interval_seconds())
         interval_minutes = max(1, interval_seconds // 60)
@@ -8284,11 +8347,12 @@ async def _flush_digest_queue_once() -> bool:
         )
 
         try:
-            row_loader = lambda *, after_id=0, limit=200: load_batch_rows_page(
-                batch_id,
-                after_id=after_id,
-                limit=limit,
-            )
+            def row_loader(*, after_id=0, limit=200):
+                return load_batch_rows_page(
+                    batch_id,
+                    after_id=after_id,
+                    limit=limit,
+                )
             if recovery_mode:
                 messages, stats = await _build_catchup_digest_messages(
                     row_loader,
@@ -8329,7 +8393,7 @@ async def _flush_digest_queue_once() -> bool:
 
             acked = ack_digest_window(batch_id, window_end_ts=window_end_ts)
             set_last_digest_timestamp(int(time.time()))
-            digest_retry_backoff_seconds = 0
+            _set_state(digest_retry_backoff_seconds=0)
             if recovery_mode:
                 log_structured(
                     LOGGER,
@@ -8374,10 +8438,12 @@ async def _flush_digest_queue_once() -> bool:
             _clear_digest_recovery_state()
             base = _digest_retry_base_seconds()
             max_backoff = _digest_retry_max_seconds()
-            digest_retry_backoff_seconds = (
-                base
-                if digest_retry_backoff_seconds <= 0
-                else min(max_backoff, digest_retry_backoff_seconds * 2)
+            _set_state(
+                digest_retry_backoff_seconds=(
+                    base
+                    if digest_retry_backoff_seconds <= 0
+                    else min(max_backoff, digest_retry_backoff_seconds * 2)
+                )
             )
             log_structured(
                 LOGGER,
@@ -8492,8 +8558,6 @@ def _maybe_decay_source_tiers(now_ts: int | None = None) -> bool:
 
 
 async def run_digest_scheduler() -> None:
-    global digest_next_run_ts
-
     log_structured(
         LOGGER,
         "digest_scheduler_start",
@@ -8509,7 +8573,7 @@ async def run_digest_scheduler() -> None:
         try:
             _maybe_decay_source_tiers()
             delay = _compute_next_scheduler_delay_seconds()
-            digest_next_run_ts = time.time() + delay
+            _set_state(digest_next_run_ts=time.time() + delay)
             if delay > 0:
                 await asyncio.sleep(delay)
             processed = await _flush_digest_queue_once()
@@ -8517,7 +8581,7 @@ async def run_digest_scheduler() -> None:
                 await asyncio.sleep(1)
         except asyncio.CancelledError:
             LOGGER.info("Digest scheduler stopped.")
-            digest_next_run_ts = None
+            _set_state(digest_next_run_ts=None)
             return
         except Exception:
             LOGGER.exception("Digest scheduler encountered an error. Retrying in 60s.")
@@ -8791,8 +8855,6 @@ async def _interactive_user_login(tg: TelegramClient) -> None:
 
 async def _ensure_user_account_session() -> None:
     """Ensure current session is a user account, not a bot session."""
-    global client
-
     tg = _require_client()
     try:
         await _connect_client_with_lock_guard(tg)
@@ -8811,7 +8873,8 @@ async def _ensure_user_account_session() -> None:
         await _call_with_floodwait(tg.log_out)
         await tg.disconnect()
 
-        client = TelegramClient("userbot", config.TELEGRAM_API_ID, config.TELEGRAM_API_HASH, proxy=_build_telegram_client_proxy())
+        _set_state(client=TelegramClient("userbot", config.TELEGRAM_API_ID, config.TELEGRAM_API_HASH, proxy=_build_telegram_client_proxy()))
+        client = STATE.client
         await _interactive_user_login(client)
         me = await _call_with_floodwait(client.get_me)
         if getattr(me, "bot", False):
@@ -8948,8 +9011,6 @@ async def _resolve_destination_input_peer(raw_destination: str):
 
 
 async def _ensure_destination_peer() -> None:
-    global destination_peer, bot_destination_token, bot_destination_chat_id
-
     if _is_bot_destination_mode():
         interactive = _is_interactive_runtime()
         while True:
@@ -8970,7 +9031,7 @@ async def _ensure_destination_peer() -> None:
                     raise RuntimeError(
                         "BOT_DESTINATION_CHAT_ID is missing in non-interactive runtime."
                     )
-                bot_destination_token = token
+                _set_state(bot_destination_token=token)
                 try:
                     updates = await _bot_api_request("getUpdates", data={"limit": "20"})
                     inferred_chat_id = _infer_chat_id_from_updates(updates)
@@ -8997,9 +9058,11 @@ async def _ensure_destination_peer() -> None:
                     )
                 continue
 
-            bot_destination_token = token
-            bot_destination_chat_id = chat_id
-            destination_peer = None
+            _set_state(
+                bot_destination_token=token,
+                bot_destination_chat_id=chat_id,
+                destination_peer=None,
+            )
 
             try:
                 await _bot_api_request("getMe")
@@ -9034,12 +9097,10 @@ async def _ensure_destination_peer() -> None:
                 )
         return
 
-    bot_destination_token = None
-    bot_destination_chat_id = None
     interactive = _is_interactive_runtime()
     while True:
         try:
-            destination_peer = await _resolve_destination_input_peer(config.DESTINATION)
+            _set_state(destination_peer=await _resolve_destination_input_peer(config.DESTINATION))
             return
         except Exception as exc:
             LOGGER.error("Invalid DESTINATION value '%s': %s", config.DESTINATION, exc)
@@ -9056,8 +9117,6 @@ async def _ensure_destination_peer() -> None:
 
 
 async def setup_sources() -> List[int]:
-    global monitored_source_chat_ids
-
     tg = _require_client()
     resolved_ids: List[int] = []
 
@@ -9153,7 +9212,7 @@ async def setup_sources() -> List[int]:
             resolved_ids.append(peer_id)
 
     config.SOURCES = resolved_ids
-    monitored_source_chat_ids = list(resolved_ids)
+    _set_state(monitored_source_chat_ids=list(resolved_ids))
     if folder_link and not _is_missing_folder_invite_link():
         print(f"✅ Listening to {len(resolved_ids)} channels from folder")
     return resolved_ids
@@ -9310,9 +9369,6 @@ def _digest_status_text() -> str:
     queue_clear_scope = _digest_queue_clear_scope()
     daily_window_hours = _digest_daily_window_hours()
     recovery = _digest_recovery_status_snapshot()
-    auth_status = _auth_status_summary()
-    auth_reason = sanitize_telegram_html(_trim_runtime_reason(auth_failure_reason or ""))
-    disabled_features = ", ".join(auth_features_disabled) if auth_features_disabled else "none"
     context_stats = _delivery_context_stats_snapshot()
     query_state = "on" if _is_query_mode_enabled() else "off"
     if _is_query_mode_enabled() and not _is_query_runtime_available():
@@ -10593,7 +10649,7 @@ async def run_query_bot_poll_loop() -> None:
     This is the reliable path for bot-PM queries because it gives the exact
     incoming bot-side message_id, so replies can thread properly.
     """
-    global query_bot_updates_offset, query_bot_poll_started_at
+
 
     token = _bot_destination_token_from_config()
     if not _looks_like_bot_token(token):
@@ -10606,7 +10662,7 @@ async def run_query_bot_poll_loop() -> None:
     if await _resolve_query_bot_user_id() is None:
         return
 
-    query_bot_poll_started_at = int(time.time())
+    _set_state(query_bot_poll_started_at=int(time.time()))
 
     try:
         await _ensure_query_bot_polling_mode()
@@ -10685,7 +10741,7 @@ async def run_query_bot_poll_loop() -> None:
                     bot_chat_id=chat_id,
                 )
 
-            query_bot_updates_offset = max(query_bot_updates_offset, max_seen_offset)
+            _set_state(query_bot_updates_offset=max(query_bot_updates_offset, max_seen_offset))
         except asyncio.CancelledError:
             raise
         except Exception as exc:
@@ -10762,9 +10818,6 @@ async def _on_new_message(event: events.NewMessage.Event) -> None:
 
 
 async def _shutdown_client() -> None:
-    global digest_scheduler_task, daily_digest_scheduler_task, queue_clear_scheduler_task
-    global query_bot_poll_task
-    global web_status_server, pipeline_sentence_transformer_warm_task
     _log_memory_snapshot("shutdown_started", phase=startup_phase)
     configure_duplicate_runtime(None)
     breaking_delivery_refs.clear()
@@ -10776,34 +10829,34 @@ async def _shutdown_client() -> None:
     if pipeline_sentence_transformer_warm_task and not pipeline_sentence_transformer_warm_task.done():
         pipeline_sentence_transformer_warm_task.cancel()
         await asyncio.gather(pipeline_sentence_transformer_warm_task, return_exceptions=True)
-    pipeline_sentence_transformer_warm_task = None
+    _set_state(pipeline_sentence_transformer_warm_task=None)
 
     if digest_scheduler_task and not digest_scheduler_task.done():
         digest_scheduler_task.cancel()
         await asyncio.gather(digest_scheduler_task, return_exceptions=True)
-    digest_scheduler_task = None
+    _set_state(digest_scheduler_task=None)
 
     if daily_digest_scheduler_task and not daily_digest_scheduler_task.done():
         daily_digest_scheduler_task.cancel()
         await asyncio.gather(daily_digest_scheduler_task, return_exceptions=True)
-    daily_digest_scheduler_task = None
+    _set_state(daily_digest_scheduler_task=None)
 
     if queue_clear_scheduler_task and not queue_clear_scheduler_task.done():
         queue_clear_scheduler_task.cancel()
         await asyncio.gather(queue_clear_scheduler_task, return_exceptions=True)
-    queue_clear_scheduler_task = None
+    _set_state(queue_clear_scheduler_task=None)
 
     if query_bot_poll_task and not query_bot_poll_task.done():
         query_bot_poll_task.cancel()
         await asyncio.gather(query_bot_poll_task, return_exceptions=True)
-    query_bot_poll_task = None
+    _set_state(query_bot_poll_task=None)
 
     if web_status_server is not None:
         try:
             web_status_server.stop()
         except Exception:
             LOGGER.exception("Failed stopping web status server.")
-        web_status_server = None
+        _set_state(web_status_server=None)
 
     tg = client
     if tg is None:
@@ -10918,16 +10971,13 @@ def _startup_health_check() -> None:
 
 
 async def _phase_boot() -> bool:
-    global web_status_server, startup_error, startup_ready, startup_git_updated, startup_phase
-
     _configure_runtime_logging()
-    startup_ready = False
-    startup_error = ""
+    _set_state(startup_ready=False, startup_error="")
     _set_startup_phase("booting", reason="startup_entered")
     _print_cli_banner()
     _register_signal_handlers(asyncio.get_event_loop())
     _print_cli_status("•", "Pulling latest code from origin/main...", level="info")
-    startup_git_updated = _pull_latest_repo_version_on_startup()
+    _set_state(startup_git_updated=_pull_latest_repo_version_on_startup())
     if startup_git_updated:
         _print_cli_status("↻", "Repository updated. Restarting to load latest code...", level="warn")
         _restart_process_after_startup_update()
@@ -10935,7 +10985,7 @@ async def _phase_boot() -> bool:
     if _is_web_server_enabled():
         base_port = _web_server_port()
         max_offset = _web_server_port_fallback_max_offset() if _web_server_port_fallback_enabled() else 0
-        web_status_server = None
+        _set_state(web_status_server=None)
 
         for offset in range(max_offset + 1):
             candidate_port = min(base_port + offset, 65535)
@@ -10948,8 +10998,7 @@ async def _phase_boot() -> bool:
                     logger=LOGGER,
                 )
                 candidate.start()
-                web_status_server = candidate
-                web_status_server_port = candidate_port
+                _set_state(web_status_server=candidate)
                 _log_memory_snapshot("web_status_server_started", phase=startup_phase, web_server_host=_web_server_host(), web_server_port=candidate_port)
                 if offset > 0:
                     LOGGER.warning(
@@ -10983,11 +11032,11 @@ async def _phase_boot() -> bool:
                     )
                 else:
                     LOGGER.exception("Failed starting web status server on port %s.", candidate_port)
-                web_status_server = None
+                _set_state(web_status_server=None)
                 break
             except Exception:
                 LOGGER.exception("Failed starting web status server on port %s.", candidate_port)
-                web_status_server = None
+                _set_state(web_status_server=None)
                 break
 
     _set_startup_phase("config", reason="config_validation_started")
@@ -10999,8 +11048,7 @@ async def _phase_boot() -> bool:
         _log_memory_snapshot("config_validated", phase=startup_phase)
         _print_cli_status("✓", "Configuration validated", level="ok")
     except (RuntimeError, ValueError) as exc:
-        startup_error = str(exc)
-        startup_ready = False
+        _set_state(startup_error=str(exc), startup_ready=False)
         _set_startup_phase("error", reason="config_validation_failed")
         _log_memory_snapshot("startup_failure", phase=startup_phase, failure_reason=startup_error, failure_stage="config")
         LOGGER.error("%s", exc)
@@ -11015,8 +11063,6 @@ async def _phase_boot() -> bool:
 
 
 async def _phase_initialize() -> None:
-    global premium_emoji_map, dupe_detector
-
     _set_startup_phase("initializing", reason="runtime_initialization_started")
     _load_premium_emoji_map()
     _log_memory_snapshot("premium_emoji_map_loaded", phase=startup_phase, premium_emoji_count=len(premium_emoji_map))
@@ -11040,8 +11086,7 @@ async def _phase_initialize() -> None:
     _set_startup_phase("auth", reason="auth_preparation_started")
     resolved_provider = str(getattr(config, "LLM_PROVIDER", "auto")).strip().lower()
     if resolved_provider in ("groq", "openrouter", "gemini"):
-        global auth_manager
-        auth_manager = AuthManager(logger=LOGGER)
+        _set_state(auth_manager=AuthManager(logger=LOGGER))
         _set_auth_runtime_state(
             configured_mode="degraded",
             effective_mode="degraded",
@@ -11074,11 +11119,9 @@ async def _phase_initialize() -> None:
 
 
 async def _phase_login() -> List[int]:
-    global client, destination_peer, bot_destination_token, bot_destination_chat_id
-
     _set_startup_phase("telegram_login", reason="telegram_session_connect_started")
     _print_cli_status("•", "Connecting Telegram user session...", level="info")
-    client = TelegramClient("userbot", config.TELEGRAM_API_ID, config.TELEGRAM_API_HASH, proxy=_build_telegram_client_proxy())
+    _set_state(client=TelegramClient("userbot", config.TELEGRAM_API_ID, config.TELEGRAM_API_HASH, proxy=_build_telegram_client_proxy()))
     await _ensure_user_account_session()
     _log_memory_snapshot("telegram_session_ready", phase=startup_phase)
     _print_cli_status("✓", "Telegram session authorized", level="ok")
@@ -11118,8 +11161,7 @@ async def _phase_login() -> List[int]:
 
 
 async def _phase_start_core(resolved_sources: List[int]) -> None:
-    global started_as_username, started_as_user_id
-    global digest_scheduler_task, daily_digest_scheduler_task, queue_clear_scheduler_task, query_bot_poll_task
+
 
     _set_startup_phase("pipeline", reason="pipeline_worker_start_started")
     _print_cli_status("•", "Starting pipeline workers...", level="info")
@@ -11135,37 +11177,36 @@ async def _phase_start_core(resolved_sources: List[int]) -> None:
     _log_memory_snapshot("handlers_registered", phase=startup_phase, query_mode_enabled=_is_query_mode_enabled(), resolved_source_count=len(resolved_sources))
 
     me = await client.get_me()
-    started_as_username = str(getattr(me, "username", "") or "unknown")
-    started_as_user_id = int(getattr(me, "id", 0) or 0)
+    _set_state(
+        started_as_username=str(getattr(me, "username", "") or "unknown"),
+        started_as_user_id=int(getattr(me, "id", 0) or 0),
+    )
     LOGGER.info("Userbot started as @%s", started_as_username)
     _print_cli_status("🚀", f"Running as @{started_as_username} — monitoring {len(resolved_sources)} source(s)", level="ok")
 
     if _is_query_mode_enabled() and _looks_like_bot_token(_bot_destination_token_from_config()):
-        query_bot_poll_task = asyncio.create_task(run_query_bot_poll_loop(), name="query-bot-poll")
+        _set_state(query_bot_poll_task=asyncio.create_task(run_query_bot_poll_loop(), name="query-bot-poll"))
         query_bot_poll_task.add_done_callback(_task_supervisor_callback)
     if _is_missing_folder_invite_link():
         LOGGER.info("Listening to %s manually configured channels.", len(resolved_sources))
     if _is_digest_mode_enabled():
-        digest_scheduler_task = asyncio.create_task(run_digest_scheduler(), name="digest-scheduler")
+        _set_state(digest_scheduler_task=asyncio.create_task(run_digest_scheduler(), name="digest-scheduler"))
         digest_scheduler_task.add_done_callback(_task_supervisor_callback)
         if _digest_daily_times():
-            daily_digest_scheduler_task = asyncio.create_task(run_daily_digest_scheduler(), name="daily-digest-scheduler")
+            _set_state(daily_digest_scheduler_task=asyncio.create_task(run_daily_digest_scheduler(), name="daily-digest-scheduler"))
             daily_digest_scheduler_task.add_done_callback(_task_supervisor_callback)
         if _digest_queue_clear_interval_seconds() > 0:
-            queue_clear_scheduler_task = asyncio.create_task(run_digest_queue_clear_scheduler(), name="digest-queue-clear-scheduler")
+            _set_state(queue_clear_scheduler_task=asyncio.create_task(run_digest_queue_clear_scheduler(), name="digest-queue-clear-scheduler"))
             queue_clear_scheduler_task.add_done_callback(_task_supervisor_callback)
             _print_cli_status("✓", "Schedulers started (30m rolling + daily + queue clear)", level="ok")
         else:
-            queue_clear_scheduler_task = None
+            _set_state(queue_clear_scheduler_task=None)
             _print_cli_status("✓", "Schedulers started (30m rolling + daily; queue clear disabled)", level="ok")
 
 
 async def _phase_run(resolved_sources: List[int]) -> None:
-    global startup_ready, startup_error, startup_phase
-
     _set_startup_phase("running", reason="startup_runtime_ready")
-    startup_ready = True
-    startup_error = ""
+    _set_state(startup_ready=True, startup_error="")
     _log_memory_snapshot("runtime_ready", phase=startup_phase, resolved_source_count=len(resolved_sources), started_as_user_id=started_as_user_id, digest_mode_enabled=_is_digest_mode_enabled(), query_mode_enabled=_is_query_mode_enabled())
     await _maybe_start_duplicate_backend_warmup()
     try:
@@ -11189,7 +11230,7 @@ def _task_supervisor_callback(task: asyncio.Task) -> None:
 
 
 async def main() -> None:
-    global instance_lock_handle, startup_phase, startup_ready, startup_error, startup_git_updated
+    global instance_lock_handle
 
     try:
         boot_ok = await _phase_boot()
@@ -11200,11 +11241,11 @@ async def main() -> None:
         _print_cli_status("•", "Checking single-instance lock...", level="info")
         try:
             instance_lock_handle = await _acquire_instance_lock()
+            STATE.instance_lock_handle = instance_lock_handle
             _log_memory_snapshot("instance_lock_acquired", phase=startup_phase)
             _print_cli_status("✓", "Instance lock acquired", level="ok")
         except RuntimeError as exc:
-            startup_error = str(exc)
-            startup_ready = False
+            _set_state(startup_error=str(exc), startup_ready=False)
             _set_startup_phase("error", reason="instance_lock_failed")
             _log_memory_snapshot("startup_failure", phase=startup_phase, failure_reason=startup_error, failure_stage="lock")
             LOGGER.error("%s", exc)
@@ -11221,8 +11262,7 @@ async def main() -> None:
             await _phase_start_core(resolved_sources)
             await _phase_run(resolved_sources)
         except (RuntimeError, ValueError) as exc:
-            startup_error = str(exc)
-            startup_ready = False
+            _set_state(startup_error=str(exc), startup_ready=False)
             _set_startup_phase("error", reason="startup_runtime_failed")
             _log_memory_snapshot("startup_failure", phase=startup_phase, failure_reason=startup_error, failure_stage="runtime")
             LOGGER.error("%s", exc)
@@ -11232,8 +11272,7 @@ async def main() -> None:
                 while True:
                     await asyncio.sleep(3600)
         except Exception as exc:
-            startup_error = str(exc)
-            startup_ready = False
+            _set_state(startup_error=str(exc), startup_ready=False)
             _set_startup_phase("error", reason="startup_runtime_unhandled_exception")
             _log_memory_snapshot("startup_failure", phase=startup_phase, failure_reason=startup_error, failure_stage="runtime_unhandled")
             LOGGER.exception("Unhandled startup error.")
@@ -11246,9 +11285,10 @@ async def main() -> None:
             await _shutdown_client()
     finally:
         _set_startup_phase("stopped", reason="startup_runtime_stopped")
-        startup_ready = False
+        _set_state(startup_ready=False)
         _release_instance_lock(instance_lock_handle)
         instance_lock_handle = None
+        STATE.instance_lock_handle = None
 
 
 if __name__ == "__main__":

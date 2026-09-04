@@ -3,24 +3,23 @@
 from __future__ import annotations
 
 import asyncio
+import json
+import logging
+import re
+import threading
+import time
 from collections import OrderedDict, deque
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from difflib import SequenceMatcher
-import json
-import logging
-import math
-import os
-import re
-import sqlite3
-import threading
-import time
 from typing import Any, AsyncIterator, Awaitable, Callable, Dict, Iterable, List, Literal, Optional, Sequence, Tuple
 
 import httpx
 from curl_cffi import requests as curl_requests
+
 try:
-    from langdetect import DetectorFactory as _LangDetectFactory, detect_langs as _detect_langs
+    from langdetect import DetectorFactory as _LangDetectFactory
+    from langdetect import detect_langs as _detect_langs
 except Exception:  # pragma: no cover - optional dependency
     _LangDetectFactory = None
     _detect_langs = None
@@ -36,10 +35,9 @@ from db import (
     headlined_story_last_severity,
     source_tier_increment,
 )
-from news_taxonomy import match_news_category, normalize_taxonomy_text
 from news_signals import detect_story_signals, looks_like_live_event_update, should_downgrade_explainer_urgency
+from news_taxonomy import match_news_category, normalize_taxonomy_text
 from prompts import (
-    AI_SEVERITY_PROMPT,
     HUMAN_NEWSROOM_VOICE,
     QUERY_NO_MATCH_TEXT,
     build_digest_input_block,
@@ -62,7 +60,6 @@ from utils import (
     sanitize_telegram_html,
     strip_telegram_html,
 )
-
 
 CACHE_MAX_ITEMS = 2048
 DEFAULT_CODEX_MODEL = "gpt-5.4-mini"
@@ -1575,7 +1572,6 @@ def _severity_system_prompt() -> str:
 
 
 def _breaking_headline_prompt() -> str:
-    from prompts import HUMAN_NEWSROOM_VOICE  # noqa: PLC0415
     language = _resolve_output_language()
     geo_rule = (
         "CRITICAL FLAG RULE: You MUST prefix EVERY SINGLE country name or military force (even as an adjective) with its corresponding flag emoji (e.g. \U0001f1f7\U0001f1fa Russia, \U0001f1ee\U0001f1f1 Israel, \U0001f1fa\U0001f1f8 US, \U0001f1ee\U0001f1f7 Iran). Example: '\U0001f1ee\U0001f1f1 Israeli strikes', '\U0001f1fa\U0001f1f8 US retaliation'. Do not miss any country.\n"
@@ -1890,7 +1886,8 @@ class _StreamingCodexResponse:
         completed_text = ""
 
         async for line in self._response.aiter_lines():
-            if isinstance(line, bytes): line = line.decode('utf-8', errors='replace')
+            if isinstance(line, bytes):
+                line = line.decode('utf-8', errors='replace')
             if line == "":
                 if not data_lines:
                     continue
@@ -2021,7 +2018,8 @@ class _StreamingOpenRouterResponse:
             return
 
         async for line in self._response.aiter_lines():
-            if isinstance(line, bytes): line = line.decode('utf-8', errors='replace')
+            if isinstance(line, bytes):
+                line = line.decode('utf-8', errors='replace')
             if not line.startswith("data:"):
                 continue
             data_str = line[5:].strip()
@@ -2117,7 +2115,8 @@ class _StreamingGroqResponse:
             return
 
         async for line in self._response.aiter_lines():
-            if isinstance(line, bytes): line = line.decode('utf-8', errors='replace')
+            if isinstance(line, bytes):
+                line = line.decode('utf-8', errors='replace')
             if not line.startswith("data:"):
                 continue
             data_str = line[5:].strip()
@@ -2438,7 +2437,7 @@ async def _get_gemini_client():
             from gemini_webapi import GeminiClient
         except ImportError:
             LOGGER.warning("gemini_webapi package not found. Run: pip install gemini-webapi")
-            raise RuntimeError("gemini_webapi is not installed.")
+            raise RuntimeError("gemini_webapi is not installed.") from None
             
         client = GeminiClient(cookie_1psid, cookie_1psidts if cookie_1psidts else None)
         await client.init(timeout=_DEFAULT_API_TIMEOUT, auto_close=False)
@@ -7671,7 +7670,8 @@ async def summarize_breaking_headline(
         return cached
 
     # Build input with optional cluster context and timestamp
-    from datetime import datetime, timezone as _tz  # noqa: PLC0415
+    from datetime import datetime  # noqa: PLC0415
+    from datetime import timezone as _tz
     ts_label = datetime.now(_tz.utc).strftime("%H:%M UTC")
     if cluster_thread:
         thread_lines = "\n".join(f"- {line}" for line in cluster_thread[-3:])
