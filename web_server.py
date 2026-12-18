@@ -56,6 +56,10 @@ class WebStatusServer:
 
             def do_GET(self) -> None:  # noqa: N802
                 path = self.path.split("?", 1)[0]
+                if path not in {"/", "/status", "/health"}:
+                    self._send_html(404, "<!doctype html><title>Not found</title><h1>Not found</h1>")
+                    return
+
                 try:
                     status = get_status()
                 except Exception:
@@ -72,7 +76,11 @@ class WebStatusServer:
                             logger.exception("Web status payload generation failed.")
                     except Exception:
                         pass
-                status_dict = status if isinstance(status, dict) else {}
+                # A missing or malformed provider response is not a successful probe.
+                status_dict = (
+                    status if isinstance(status, dict) and isinstance(status.get("ok"), bool)
+                    else {"ok": False}
+                )
                 try:
                     recent_events = list(get_recent_events(24))
                 except Exception:
@@ -80,38 +88,15 @@ class WebStatusServer:
 
                 if path == "/health":
                     self._send_html(
-                        200 if bool(status_dict.get("ok", True)) else 503,
+                        200 if status_dict["ok"] else 503,
                         render_dashboard_html(
-                            status_dict or {"ok": False},
+                            status_dict,
                             recent_events,
                             health_only=True,
                         ),
                     )
                     return
-                if path in {"/", "/status"}:
-                    self._send_html(
-                        200,
-                        render_dashboard_html(
-                            status_dict or {"ok": False},
-                            recent_events,
-                            health_only=False,
-                        ),
-                    )
-                    return
-                self._send_html(
-                    404,
-                    render_dashboard_html(
-                        {
-                            "ok": False,
-                            "ready": False,
-                            "phase": "not_found",
-                            "service": "TeleUserBot",
-                            "auth": {"status": "unavailable", "ready": False},
-                        },
-                        recent_events,
-                        health_only=True,
-                    ),
-                )
+                self._send_html(200, render_dashboard_html(status_dict, recent_events))
 
         try:
             from config import WEB_SERVER_PORT_FALLBACK, WEB_SERVER_PORT_FALLBACK_MAX_OFFSET

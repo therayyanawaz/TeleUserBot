@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import http.client
 import logging
+from unittest.mock import Mock
 
 from runtime_presenter import RuntimeEventView
 from web_server import WebStatusServer
@@ -128,3 +129,44 @@ def test_health_route_returns_html_and_preserves_status_codes():
         assert "Startup failure" in body
     finally:
         unhealthy.stop()
+
+
+def test_health_fails_closed_for_invalid_status():
+    invalid_payloads = [None, {}, {"ready": True}, {"ok": "false"}]
+    server = WebStatusServer(
+        host="127.0.0.1",
+        port=0,
+        get_status=Mock(side_effect=invalid_payloads),
+        get_recent_events=lambda _limit: [],
+        logger=logging.getLogger("test.web.health.invalid"),
+    )
+    server.start()
+    try:
+        for payload in invalid_payloads:
+            status, _, body = _get_response(server, "/health?probe=1")
+            assert status == 503, payload
+            assert "Attention needed" in body, payload
+    finally:
+        server.stop()
+
+
+def test_unknown_path_does_not_query_status_or_recent_events():
+    status_provider = Mock(return_value={"ok": True})
+    event_provider = Mock(return_value=[])
+    server = WebStatusServer(
+        host="127.0.0.1",
+        port=0,
+        get_status=status_provider,
+        get_recent_events=event_provider,
+        logger=logging.getLogger("test.web.not_found"),
+    )
+    server.start()
+    try:
+        status, content_type, body = _get_response(server, "/missing?probe=1")
+        assert status == 404
+        assert content_type.startswith("text/html")
+        assert "Not found" in body
+        status_provider.assert_not_called()
+        event_provider.assert_not_called()
+    finally:
+        server.stop()
